@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Project Management</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    padding: 16px;
+    background: #fff;
+  }
+
+  h1, h2, h3 {
+    margin-top: 20px;
+  }
+
+  .card {
+    border: 1px solid #ccc;
+    padding: 12px;
+    margin-top: 12px;
+    border-radius: 4px;
+  }
+
+  input, select, button {
+    width: 100%;
+    padding: 10px;
+    margin-top: 8px;
+    font-size: 16px;
+  }
+
+  button {
+    background: #eee;
+    border: 1px solid #aaa;
+    cursor: pointer;
+  }
+
+  button:hover {
+    background: #ddd;
+  }
+
+  .hidden {
+    display: none;
+  }
+
+  .expense-item {
+    border-bottom: 1px solid #ddd;
+    padding: 6px 0;
+  }
+
+  .delete-btn {
+    background: #f5c2c2;
+    border: 1px solid #c00;
+    margin-top: 6px;
+  }
+
+  small {
+    color: #555;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div id="loginSection">
+  <h1>LOGIN</h1>
+
+  <select id="roleSelect">
+    <option value="ceo">CEO</option>
+    <option value="manager">Manager</option>
+    <option value="operator">Operator</option>
+  </select>
+
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboardSection" class="hidden">
+
+  <h2>Dashboard</h2>
+  <p><strong>Role:</strong> <span id="roleText"></span></p>
+
+  <button onclick="logout()">Logout</button>
+
+  <!-- PROJECT -->
+  <div class="card">
+    <h3>Test Project</h3>
+    <p>Location: Bauan</p>
+    <p>Status: Working</p>
+
+    <h4>Finance</h4>
+    <p>Budget: <strong id="budgetText">10000</strong></p>
+    <p>Total Expenses: <strong id="totalExpenseText">0</strong></p>
+    <p>Remaining: <strong id="remainingText">10000</strong></p>
+
+    <h4>Expenses</h4>
+    <div id="expenseList"></div>
+
+    <!-- ADD EXPENSE (Operator only) -->
+    <div id="addExpenseSection">
+      <h4>Add Expense</h4>
+
+      <select id="expenseCategory">
+        <option value="">Select category</option>
+        <option value="Fuel">Fuel</option>
+        <option value="Materials">Materials</option>
+        <option value="Labor">Labor</option>
+        <option value="Food">Food</option>
+        <option value="Maintenance">Maintenance</option>
+        <option value="Other">Other</option>
+      </select>
+
+      <input type="text" id="expenseDescription" placeholder="Expense description (optional)" />
+      <input type="number" id="expenseAmount" placeholder="Amount" />
+      <input type="date" id="expenseDate" />
+
+      <button onclick="addExpense()">Add Expense</button>
+    </div>
+
+    <!-- MANAGER PROJECT SECTION -->
+    <div id="managerSection" class="hidden">
+      <h4>Manager Tools</h4>
+      <p>Project creation logic goes here (already on your other script).</p>
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+/* ---------- STATE ---------- */
+let currentRole = null;
+let budget = 10000;
+let expenses = JSON.parse(localStorage.getItem("expenses")) || [];
+
+/* ---------- LOGIN ---------- */
+function login() {
+  currentRole = document.getElementById("roleSelect").value;
+
+  document.getElementById("loginSection").classList.add("hidden");
+  document.getElementById("dashboardSection").classList.remove("hidden");
+  document.getElementById("roleText").innerText = currentRole;
+
+  applyRolePermissions();
+  renderExpenses();
+}
+
+function logout() {
+  currentRole = null;
+  document.getElementById("dashboardSection").classList.add("hidden");
+  document.getElementById("loginSection").classList.remove("hidden");
+}
+
+/* ---------- ROLE PERMISSIONS ---------- */
+function applyRolePermissions() {
+  const addExpenseSection = document.getElementById("addExpenseSection");
+  const managerSection = document.getElementById("managerSection");
+
+  addExpenseSection.classList.add("hidden");
+  managerSection.classList.add("hidden");
+
+  if (currentRole === "operator") {
+    addExpenseSection.classList.remove("hidden");
+  }
+
+  if (currentRole === "manager") {
+    managerSection.classList.remove("hidden");
+  }
+}
+
+/* ---------- EXPENSES ---------- */
+function addExpense() {
+  if (currentRole !== "operator") return;
+
+  const category = document.getElementById("expenseCategory").value;
+  const description = document.getElementById("expenseDescription").value;
+  const amount = parseFloat(document.getElementById("expenseAmount").value);
+  const date = document.getElementById("expenseDate").value || new Date().toISOString().slice(0,10);
+
+  if (!category || !amount) {
+    alert("Please select category and enter amount");
+    return;
+  }
+
+  expenses.push({ category, description, amount, date });
+  localStorage.setItem("expenses", JSON.stringify(expenses));
+
+  document.getElementById("expenseAmount").value = "";
+  document.getElementById("expenseDescription").value = "";
+
+  renderExpenses();
+}
+
+function deleteExpense(index) {
+  if (currentRole !== "operator") return;
+
+  if (!confirm("Delete this expense?")) return;
+
+  expenses.splice(index, 1);
+  localStorage.setItem("expenses", JSON.stringify(expenses));
+  renderExpenses();
+}
+
+function renderExpenses() {
+  const list = document.getElementById("expenseList");
+  list.innerHTML = "";
+
+  let total = 0;
+
+  expenses.forEach((exp, index) => {
+    total += exp.amount;
+
+    const div = document.createElement("div");
+    div.className = "expense-item";
+
+    div.innerHTML = `
+      <strong>${exp.category}</strong> - ${exp.amount}<br>
+      <small>${exp.date}${exp.description ? " | " + exp.description : ""}</small>
+    `;
+
+    if (currentRole === "operator") {
+      const delBtn = document.createElement("button");
+      delBtn.innerText = "Delete";
+      delBtn.className = "delete-btn";
+      delBtn.onclick = () => deleteExpense(index);
+      div.appendChild(delBtn);
+    }
+
+    list.appendChild(div);
+  });
+
+  document.getElementById("totalExpenseText").innerText = total;
+  document.getElementById("remainingText").innerText = budget - total;
+}
+
+/* ---------- INIT ---------- */
+document.getElementById("expenseDate").value =
+  new Date().toISOString().slice(0,10);
+
+renderExpenses();
+</script>
+
+</body>
+</html>
